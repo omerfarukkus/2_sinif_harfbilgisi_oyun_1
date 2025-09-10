@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelime Macerası Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .game-card {
+            background-color: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .word-box {
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .word-box:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+        }
+        /* Cevap animasyonları */
+        .correct {
+            animation: correct-animation 0.5s ease;
+        }
+        .wrong {
+            animation: wrong-animation 0.5s ease;
+        }
+        @keyframes correct-animation {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); background-color: #22c55e; color: white; border-color: #16a34a; }
+            100% { transform: scale(1); }
+        }
+        @keyframes wrong-animation {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-10px); }
+            40%, 80% { transform: translateX(10px); }
+        }
+        .progress-bar-inner {
+            transition: width 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl mx-auto">
+        
+        <!-- BAŞLANGIÇ EKRANI -->
+        <div id="start-screen" class="game-card text-center p-8 sm:p-12 rounded-2xl shadow-2xl">
+            <h1 class="text-4xl sm:text-5xl font-bold text-gray-800 mb-2">Kelime Macerası</h1>
+            <p class="text-gray-600 text-lg mb-8">Hangi oyunu oynamak istersin?</p>
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <button onclick="startGame('longest')" class="btn w-full bg-orange-500 text-white font-bold py-4 px-6 rounded-xl text-xl shadow-lg">
+                    En Uzun Kelime
+                </button>
+                <button onclick="startGame('shortest')" class="btn w-full bg-green-500 text-white font-bold py-4 px-6 rounded-xl text-xl shadow-lg">
+                    En Kısa Kelime
+                </button>
+            </div>
+        </div>
+
+        <!-- OYUN EKRANI -->
+        <div id="game-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4 text-white">
+                <div id="question-counter" class="text-lg font-semibold">Soru: 1/10</div>
+                <div id="score" class="text-lg font-bold">Puan: 0</div>
+            </div>
+            <div class="w-full bg-white/30 rounded-full h-4 mb-6">
+                <div id="progress-bar" class="bg-yellow-400 h-4 rounded-full progress-bar-inner" style="width: 0%"></div>
+            </div>
+            <div class="game-card p-6 sm:p-8 rounded-2xl shadow-2xl">
+                <h2 id="question-title" class="text-2xl sm:text-3xl font-bold text-center text-gray-800 mb-8"></h2>
+                <div id="word-container" class="grid grid-cols-2 gap-4 text-xl font-semibold">
+                    <!-- Kelime kutuları buraya eklenecek -->
+                </div>
+            </div>
+        </div>
+
+        <!-- BİTİŞ EKRANI -->
+        <div id="end-screen" class="hidden game-card text-center p-8 sm:p-12 rounded-2xl shadow-2xl">
+            <h1 class="text-4xl sm:text-5xl font-bold text-gray-800 mb-2">Oyun Bitti!</h1>
+            <p class="text-gray-600 text-2xl mb-6">Toplam Puanın: <span id="final-score" class="font-bold text-blue-600"></span></p>
+            <button onclick="restartGame()" class="btn bg-blue-600 text-white font-bold py-4 px-8 rounded-xl text-xl shadow-lg">
+                Yeniden Oyna
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM Elementleri
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        const questionTitle = document.getElementById('question-title');
+        const wordContainer = document.getElementById('word-container');
+        const questionCounter = document.getElementById('question-counter');
+        const scoreDisplay = document.getElementById('score');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const progressBar = document.getElementById('progress-bar');
+
+        // Oyun Verileri
+        const longestWordQuestions = [
+            { words: ['Arı', 'Kelebek', 'Tavşan'], answer: 'Kelebek' },
+            { words: ['Kamyonet', 'Araba', 'Otobüs'], answer: 'Kamyonet' },
+            { words: ['Salatalık', 'Domates', 'Patlıcan'], answer: 'Salatalık' },
+            { words: ['Uçak', 'Helikopter', 'Tren'], answer: 'Helikopter' },
+            { words: ['Kalem', 'Defter', 'Kitaplık'], answer: 'Kitaplık' },
+            { words: ['Gözlük', 'Merdiven', 'Asansör'], answer: 'Merdiven' },
+            { words: ['Portakal', 'Mandalina', 'Limon'], answer: 'Mandalina' },
+            { words: ['Tablet', 'Bilgisayar', 'Telefon'], answer: 'Bilgisayar' },
+            { words: ['Fincan', 'Tencere', 'Tabak'], answer: 'Tencere' },
+            { words: ['Radyo', 'Televizyon', 'Gazete'], answer: 'Televizyon' }
+        ];
+
+        const shortestWordQuestions = [
+            { words: ['İnek', 'At', 'Koyun'], answer: 'At' },
+            { words: ['Ekmek', 'Peynir', 'Tuz'], answer: 'Tuz' },
+            { words: ['Masa', 'Ev', 'Sıra'], answer: 'Ev' },
+            { words: ['Orman', 'Ova', 'Dağ'], answer: 'Dağ' },
+            { words: ['Gündüz', 'Gece', 'An'], answer: 'An' },
+            { words: ['Elma', 'Erik', 'Nar'], answer: 'Nar' },
+            { words: ['Makas', 'İp', 'İğne'], answer: 'İp' },
+            { words: ['Pantolon', 'Gömlek', 'Şort'], answer: 'Şort' },
+            { words: ['Türkiye', 'Ankara', 'İl'], answer: 'İl' },
+            { words: ['Oyuncak', 'Top', 'Bebek'], answer: 'Top' }
+        ];
+
+        // Oyun Durumu
+        let currentMode = '';
+        let currentQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+
+        // Fisher-Yates Karıştırma Algoritması
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function startGame(mode) {
+            currentMode = mode;
+            if (mode === 'longest') {
+                currentQuestions = [...longestWordQuestions];
+                questionTitle.innerHTML = 'Harf sayısı <span class="text-orange-500">en fazla</span> olan kelimeyi bul!';
+            } else {
+                currentQuestions = [...shortestWordQuestions];
+                questionTitle.innerHTML = 'Harf sayısı <span class="text-green-500">en az</span> olan kelimeyi bul!';
+            }
+            
+            shuffle(currentQuestions);
+            currentQuestions = currentQuestions.slice(0, 10); // Oyunu 10 soruyla sınırla
+
+            currentQuestionIndex = 0;
+            score = 0;
+            
+            startScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            endScreen.classList.add('hidden');
+
+            updateScoreDisplay();
+            displayQuestion();
+        }
+
+        function displayQuestion() {
+            if (currentQuestionIndex >= currentQuestions.length) {
+                endGame();
+                return;
+            }
+
+            const question = currentQuestions[currentQuestionIndex];
+            const words = [...question.words];
+            shuffle(words);
+
+            wordContainer.innerHTML = '';
+            
+            const colors = ['bg-sky-400', 'bg-red-400', 'bg-amber-400', 'bg-violet-400'];
+            shuffle(colors);
+            
+            words.forEach((word, index) => {
+                const wordBox = document.createElement('button');
+                wordBox.textContent = word;
+                wordBox.className = `word-box w-full p-6 text-center rounded-xl cursor-pointer text-white ${colors[index % colors.length]}`;
+                wordBox.onclick = () => checkAnswer(word, wordBox);
+                wordContainer.appendChild(wordBox);
+            });
+            
+            updateProgress();
+        }
+
+        function checkAnswer(selectedWord, element) {
+            const isCorrect = selectedWord === currentQuestions[currentQuestionIndex].answer;
+            const allBoxes = wordContainer.querySelectorAll('.word-box');
+            allBoxes.forEach(box => box.disabled = true); // Cevap sonrası tıklamayı engelle
+
+            if (isCorrect) {
+                score += 10;
+                element.classList.add('correct');
+            } else {
+                element.classList.add('wrong');
+                // Doğru cevabı göster
+                allBoxes.forEach(box => {
+                    if (box.textContent === currentQuestions[currentQuestionIndex].answer) {
+                        box.classList.add('correct');
+                    }
+                });
+            }
+            updateScoreDisplay();
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                displayQuestion();
+            }, 1500); // Sonraki soruya geçmeden önce bekle
+        }
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Puan: ${score}`;
+        }
+        
+        function updateProgress() {
+             const progressPercentage = ((currentQuestionIndex + 1) / currentQuestions.length) * 100;
+             progressBar.style.width = `${progressPercentage}%`;
+             questionCounter.textContent = `Soru: ${currentQuestionIndex + 1}/${currentQuestions.length}`;
+        }
+
+        function endGame() {
+            gameScreen.classList.add('hidden');
+            endScreen.classList.remove('hidden');
+            finalScoreDisplay.textContent = score;
+        }
+        
+        function restartGame() {
+            endScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+        }
+
+    </script>
+</body>
+</html>
+v
